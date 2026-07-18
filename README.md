@@ -59,16 +59,29 @@ $ npm run test:cov
 
 ## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+Production deploy checklist:
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+1. Copy `.env.example` to `.env` on the server and set real secrets (never commit `.env`).
+2. Set `ENABLE_DEV_AUTH=false` in production.
+3. Install dependencies: `npm ci`
+4. **Run database migrations before starting the app:**
+   ```bash
+   npm run deploy:migrate
+   ```
+5. Build and start:
+   ```bash
+   npm run build
+   npm run start:prod
+   ```
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+New releases that add migrations (for example email/password auth) must run step 4 before the new build goes live.
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Auth notes
+
+- **Rate limiting:** `/auth/login` and `/auth/register` are limited to 5 requests/minute per IP. Forgot-password is limited to 3/hour.
+- **Email verification:** New email registrations receive a verification link. Without `MAIL_SMTP_HOST`, links are logged to the server console (check `npm run start:dev` output).
+- **Password reset:** `POST /auth/forgot-password` with `{ "email": "..." }`, then `POST /auth/reset-password` with `{ "token": "...", "password": "..." }`.
+- **Demo seed accounts:** After `npm run seed`, sign in with any demo email and password `DemoPass123`.
 
 ## Resources
 

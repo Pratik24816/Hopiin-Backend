@@ -8,4 +8,6 @@ export default registerAs('auth', () => ({
   googleClientIdIos: process.env.GOOGLE_CLIENT_ID_IOS || '',
   googleClientIdAndroid: process.env.GOOGLE_CLIENT_ID_ANDROID || '',
   googleClientIdWeb: process.env.GOOGLE_CLIENT_ID_WEB || '',
+  rateLimitTtlMs: parseInt(process.env.AUTH_RATE_LIMIT_TTL_MS || '60000', 10),
+  rateLimitMax: parseInt(process.env.AUTH_RATE_LIMIT_MAX || '100', 10),
 }));
