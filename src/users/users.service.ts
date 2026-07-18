@@ -76,6 +76,19 @@ export class UsersService {
       }
     }
 
+    if (updateProfileDto.email !== undefined) {
+      const normalizedEmail = updateProfileDto.email.trim().toLowerCase();
+      if (normalizedEmail !== user.email) {
+        const existingUser = await this.userRepository.findOne({
+          where: { email: normalizedEmail },
+        });
+        if (existingUser && existingUser.id !== userId) {
+          throw new ConflictException('An account with this email already exists');
+        }
+        updateData.email = normalizedEmail;
+      }
+    }
+
     return this.update(userId, updateData);
   }
 
