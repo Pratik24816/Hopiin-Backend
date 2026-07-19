@@ -1,4 +1,4 @@
-import { IsString, IsOptional, Length, Matches, IsNotEmpty } from 'class-validator';
+import { IsString, IsOptional, Length, Matches, IsNotEmpty, IsEmail } from 'class-validator';
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -23,4 +23,8 @@ export class UpdateProfileDto {
   @IsString()
   @Length(1, 80)
   city?: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
 }

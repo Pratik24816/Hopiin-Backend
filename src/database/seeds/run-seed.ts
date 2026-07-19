@@ -7,6 +7,10 @@ import { Activity } from '../../activities/entities/activity.entity';
 import { ActivityParticipant } from '../../activities/entities/activity-participant.entity';
 import { Report } from '../../reports/entities/report.entity';
 import { coverUrlForActivityId } from '../activity-cover-urls';
+import * as bcrypt from 'bcrypt';
+
+/** Password for all demo seed accounts (email login + dev login). */
+export const DEMO_SEED_PASSWORD = 'DemoPass123';
 
 /** Fixed UUIDs so seed is idempotent and dev-login emails are stable */
 const IDS = {
@@ -24,6 +28,12 @@ const IDS = {
     study: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb5',
   },
   report: 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+  tonight: {
+    football: 'dddddddd-dddd-4ddd-8ddd-dddddddddd01',
+    openMic: 'dddddddd-dddd-4ddd-8ddd-dddddddddd02',
+    coffee: 'dddddddd-dddd-4ddd-8ddd-dddddddddd03',
+    boardGames: 'dddddddd-dddd-4ddd-8ddd-dddddddddd04',
+  },
 } as const;
 
 async function seed() {
@@ -65,6 +75,9 @@ async function seed() {
   const social = bySlug(categories, 'social');
   const outdoor = bySlug(categories, 'outdoor');
 
+  const demoPasswordHash = await bcrypt.hash(DEMO_SEED_PASSWORD, 10);
+  const verifiedAt = new Date();
+
   const users = await userRepo.save([
     userRepo.create({
       id: IDS.users.you,
@@ -75,6 +88,8 @@ async function seed() {
       city: 'Ahmedabad',
       googleId: 'seed-google-you',
       googlePhotoUrl: null,
+      hashedPassword: demoPasswordHash,
+      emailVerifiedAt: verifiedAt,
       isProfileCompleted: true,
     }),
     userRepo.create({
@@ -85,6 +100,8 @@ async function seed() {
       bio: 'Riverfront regular.',
       city: 'Ahmedabad',
       googleId: 'seed-google-priya',
+      hashedPassword: demoPasswordHash,
+      emailVerifiedAt: verifiedAt,
       isProfileCompleted: true,
     }),
     userRepo.create({
@@ -95,6 +112,8 @@ async function seed() {
       bio: 'Weekend sports host.',
       city: 'Ahmedabad',
       googleId: 'seed-google-dev',
+      hashedPassword: demoPasswordHash,
+      emailVerifiedAt: verifiedAt,
       isProfileCompleted: true,
     }),
     userRepo.create({
@@ -105,6 +124,8 @@ async function seed() {
       bio: null,
       city: 'Ahmedabad',
       googleId: 'seed-google-new',
+      hashedPassword: demoPasswordHash,
+      emailVerifiedAt: verifiedAt,
       isProfileCompleted: false,
     }),
   ]);
@@ -239,6 +260,99 @@ async function seed() {
 
   const [walk, cricketAct, chaiAct, cyclingAct, study] = activities;
 
+  const tonightStart = (hour: number) => {
+    const d = new Date();
+    d.setHours(hour, 0, 0, 0);
+    return d;
+  };
+
+  await activityRepo.save([
+    activityRepo.create({
+      id: IDS.tonight.football,
+      creatorId: dev.id,
+      categoryId: sports.id,
+      title: 'Football Pickup',
+      description: 'Casual 5-a-side at the turf. All skill levels welcome.',
+      startDatetime: tonightStart(18),
+      locationName: 'Arena Turf, Satellite',
+      city: 'Ahmedabad',
+      latitude: 23.0225,
+      longitude: 72.5714,
+      groupType: 'open_join',
+      groupSize: 10,
+      joinedCount: 6,
+      status: 'open',
+      approvalStatus: 'approved',
+      featured: false,
+      tags: ['football', 'sports', 'tonight'],
+      vibeTags: ['high_energy', 'Tonight pick-up', 'New players welcome'],
+      coverUrl: coverUrlForActivityId(IDS.tonight.football),
+    }),
+    activityRepo.create({
+      id: IDS.tonight.openMic,
+      creatorId: priya.id,
+      categoryId: social.id,
+      title: 'Open Mic Night',
+      description: 'Sing, poetry, or just vibe. Sign-up at the door.',
+      startDatetime: tonightStart(20),
+      locationName: 'Mocha Art House, Navrangpura',
+      city: 'Ahmedabad',
+      latitude: 23.0308,
+      longitude: 72.5577,
+      groupType: 'open_join',
+      groupSize: 30,
+      joinedCount: 14,
+      status: 'open',
+      approvalStatus: 'approved',
+      featured: false,
+      tags: ['music', 'open-mic', 'tonight'],
+      vibeTags: ['casual', 'Performers welcome', 'Chill crowd'],
+      coverUrl: coverUrlForActivityId(IDS.tonight.openMic),
+    }),
+    activityRepo.create({
+      id: IDS.tonight.coffee,
+      creatorId: you.id,
+      categoryId: social.id,
+      title: 'Coffee Meetup',
+      description: 'Late-evening chai & convo for builders and creatives.',
+      startDatetime: tonightStart(19),
+      locationName: 'Blue Tokai, Prahlad Nagar',
+      city: 'Ahmedabad',
+      latitude: 23.012,
+      longitude: 72.51,
+      groupType: 'open_join',
+      groupSize: 8,
+      joinedCount: 4,
+      status: 'open',
+      approvalStatus: 'approved',
+      featured: false,
+      tags: ['coffee', 'meetup', 'tonight'],
+      vibeTags: ['casual', 'new_friends', 'Founders welcome'],
+      coverUrl: coverUrlForActivityId(IDS.tonight.coffee),
+    }),
+    activityRepo.create({
+      id: IDS.tonight.boardGames,
+      creatorId: dev.id,
+      categoryId: social.id,
+      title: 'Board Games',
+      description: 'Catan, Codenames & chaos. Snacks on the table.',
+      startDatetime: tonightStart(21),
+      locationName: 'Dice & Dine Cafe, SG Highway',
+      city: 'Ahmedabad',
+      latitude: 23.05,
+      longitude: 72.52,
+      groupType: 'open_join',
+      groupSize: 12,
+      joinedCount: 8,
+      status: 'open',
+      approvalStatus: 'approved',
+      featured: false,
+      tags: ['boardgames', 'social', 'tonight'],
+      vibeTags: ['chill', 'Beginners welcome', 'Casual rounds'],
+      coverUrl: coverUrlForActivityId(IDS.tonight.boardGames),
+    }),
+  ]);
+
   await participantRepo.save([
     { activityId: walk.id, userId: priya.id, status: 'joined' },
     { activityId: walk.id, userId: you.id, status: 'joined' },
@@ -268,13 +382,14 @@ async function seed() {
 
   console.log('Seed complete.');
   console.log('');
-  console.log('Demo users (use Dev Login on mobile or POST /auth/dev):');
+  console.log('Demo users — email/password OR Dev Login (ENABLE_DEV_AUTH=true):');
+  console.log(`  Password for all demo accounts: ${DEMO_SEED_PASSWORD}`);
   console.log('  you@incircle.app   — full profile + interests (main demo)');
   console.log('  priya@incircle.app — host of featured walk');
   console.log('  dev@incircle.app   — cricket & study host');
   console.log('  new@incircle.app   — incomplete profile (onboarding flow)');
   console.log('');
-  console.log(`Activities seeded: ${activities.length} (1 featured)`);
+  console.log(`Activities seeded: ${activities.length + 4} (1 featured, 4 tonight)`);
 
   await AppDataSource.destroy();
 }

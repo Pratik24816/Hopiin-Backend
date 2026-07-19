@@ -31,8 +31,12 @@ export class User {
   city: string;
 
   @Index({ unique: true })
-  @Column({ type: 'varchar' })
-  googleId: string;
+  @Column({ type: 'varchar', nullable: true })
+  googleId: string | null;
+
+  @Exclude()
+  @Column({ nullable: true, type: 'text' })
+  hashedPassword: string | null;
 
   @Column({ nullable: true, type: 'text' })
   googlePhotoUrl: string | null;
@@ -46,6 +50,9 @@ export class User {
 
   @Column({ default: false })
   isProfileCompleted: boolean;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  emailVerifiedAt: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;
