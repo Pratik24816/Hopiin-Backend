@@ -49,7 +49,24 @@ async function seed() {
 
   const existing = await userRepo.findOne({ where: { email: 'you@incircle.app' } });
   if (existing) {
-    console.log('Seed data already present (you@incircle.app exists). Skipping.');
+    const demoPasswordHash = await bcrypt.hash(DEMO_SEED_PASSWORD, 10);
+    const seedEmails = [
+      'you@incircle.app',
+      'priya@incircle.app',
+      'dev@incircle.app',
+      'new@incircle.app',
+    ];
+    for (const email of seedEmails) {
+      const user = await userRepo.findOne({ where: { email } });
+      if (user && !user.hashedPassword) {
+        user.hashedPassword = demoPasswordHash;
+        await userRepo.save(user);
+        console.log(`Backfilled demo password for ${email}`);
+      }
+    }
+    console.log(
+      `Seed data already present (you@incircle.app exists). Demo email password: ${DEMO_SEED_PASSWORD}`,
+    );
     await AppDataSource.destroy();
     return;
   }
