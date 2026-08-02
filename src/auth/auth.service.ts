@@ -20,7 +20,7 @@ import { AuthToken, AuthTokenType } from './entities/auth-token.entity';
 import { MailService } from '../mail/mail.service';
 
 const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
-const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+const PASSWORD_RESET_OTP_TTL_MS = 10 * 60 * 1000;
 const LOGIN_OTP_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
@@ -161,28 +161,52 @@ export class AuthService {
     const user = await this.usersService.findByEmail(normalizedEmail);
 
     if (user?.hashedPassword) {
-      const rawToken = await this.issueAuthToken(user.id, 'password_reset', PASSWORD_RESET_TTL_MS);
-      const appUrl = this.configService.get<string>('mail.appPublicUrl') || 'http://localhost:3000';
-      await this.mailService.sendPasswordResetEmail(
-        user.email,
-        `${appUrl}/auth/reset-password?token=${rawToken}`,
-      );
+      const otp = await this.issuePasswordResetOtp(user.id);
+      await this.mailService.sendPasswordResetOtpEmail(user.email, user.fullName, otp);
     }
 
     return {
-      success: true,
-      message: 'If an account exists for that email, password reset instructions were sent.',
+      requiresOtp: true as const,
+      email: normalizedEmail,
+      message: 'If an account exists for that email, a reset code was sent.',
     };
   }
 
-  async resetPassword(rawToken: string, newPassword: string) {
-    const record = await this.consumeAuthToken(rawToken, 'password_reset');
+  async verifyResetOtp(email: string, otp: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.usersService.findByEmail(normalizedEmail);
+
+    if (!user?.hashedPassword) {
+      throw new BadRequestException('Invalid or expired reset code');
+    }
+
+    const record = await this.findPasswordResetOtp(user.id, otp);
     if (!record) {
-      throw new BadRequestException('Invalid or expired reset token');
+      throw new BadRequestException('Invalid or expired reset code');
+    }
+
+    return {
+      success: true as const,
+      email: user.email,
+      message: 'Code verified. Choose a new password.',
+    };
+  }
+
+  async resetPassword(email: string, otp: string, newPassword: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.usersService.findByEmail(normalizedEmail);
+
+    if (!user?.hashedPassword) {
+      throw new BadRequestException('Invalid or expired reset code');
+    }
+
+    const record = await this.consumePasswordResetOtp(user.id, otp);
+    if (!record) {
+      throw new BadRequestException('Invalid or expired reset code');
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-    const user = await this.usersService.update(record.userId, { hashedPassword });
+    await this.usersService.update(user.id, { hashedPassword });
     await this.usersService.updateRefreshToken(user.id, null);
 
     return { success: true, message: 'Password updated. Please sign in with your new password.' };
@@ -323,6 +347,37 @@ export class AuthService {
       where: { userId, type: 'login_otp', tokenHash: this.hashToken(otp) },
     });
     if (!record || record.expiresAt.getTime() < Date.now()) {
+      return null;
+    }
+    await this.authTokenRepository.delete({ id: record.id });
+    return record;
+  }
+
+  private async issuePasswordResetOtp(userId: string): Promise<string> {
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    await this.authTokenRepository.delete({ userId, type: 'password_reset' });
+    await this.authTokenRepository.save({
+      userId,
+      type: 'password_reset',
+      tokenHash: this.hashToken(otp),
+      expiresAt: new Date(Date.now() + PASSWORD_RESET_OTP_TTL_MS),
+    });
+    return otp;
+  }
+
+  private async findPasswordResetOtp(userId: string, otp: string): Promise<AuthToken | null> {
+    const record = await this.authTokenRepository.findOne({
+      where: { userId, type: 'password_reset', tokenHash: this.hashToken(otp) },
+    });
+    if (!record || record.expiresAt.getTime() < Date.now()) {
+      return null;
+    }
+    return record;
+  }
+
+  private async consumePasswordResetOtp(userId: string, otp: string): Promise<AuthToken | null> {
+    const record = await this.findPasswordResetOtp(userId, otp);
+    if (!record) {
       return null;
     }
     await this.authTokenRepository.delete({ id: record.id });

@@ -21,6 +21,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { VerifyEmailDto } from './dto/verify-email.dto';
 import { VerifyLoginOtpDto } from './dto/verify-login-otp.dto';
+import { VerifyResetOtpDto } from './dto/verify-reset-otp.dto';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { GetUser } from '../common/decorators/get-user.decorator';
@@ -87,24 +88,34 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('verify-reset-otp')
+  @HttpCode(HttpStatus.OK)
+  async verifyResetOtp(@Body() dto: VerifyResetOtpDto) {
+    return this.authService.verifyResetOtp(dto.email, dto.otp);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
   async resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.resetPassword(dto.token, dto.password);
+    return this.authService.resetPassword(dto.email, dto.otp, dto.password);
   }
 
-  /** Browser-friendly page for links in reset emails */
+  /** Optional browser form (app uses in-app OTP + new password screens) */
   @Public()
   @Get('reset-password')
-  resetPasswordPage(@Query('token') token: string | undefined, @Res() res: Response) {
-    const safeToken = typeof token === 'string' ? token : '';
+  resetPasswordPage(@Res() res: Response) {
     res.type('html').send(
       authPage(
         'Reset password',
         `<h1>Reset your password</h1>
-         <p>Choose a new password for your Hopiin account.</p>
+         <p>Enter the 6-digit code from your email, then choose a new password.</p>
          <form id="f">
-           <input type="hidden" name="token" value="${safeToken.replace(/"/g, '')}" />
+           <label>Email</label>
+           <input name="email" type="email" required placeholder="you@email.com" />
+           <label>Reset code</label>
+           <input name="otp" type="text" inputmode="numeric" pattern="\\d{6}" maxlength="6" required placeholder="123456" />
            <label>New password</label>
            <input name="password" type="password" minlength="8" required placeholder="8+ characters" />
            <button type="submit">Update password</button>
@@ -122,7 +133,11 @@ export class AuthController {
                const r = await fetch('/auth/reset-password', {
                  method: 'POST',
                  headers: { 'Content-Type': 'application/json' },
-                 body: JSON.stringify({ token: fd.get('token'), password: fd.get('password') }),
+                 body: JSON.stringify({
+                   email: fd.get('email'),
+                   otp: fd.get('otp'),
+                   password: fd.get('password'),
+                 }),
                });
                const data = await r.json().catch(() => ({}));
                if (!r.ok) {

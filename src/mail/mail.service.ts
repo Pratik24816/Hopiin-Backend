@@ -95,14 +95,20 @@ export class MailService {
     await this.sendMail(to, subject, text);
   }
 
-  async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
-    const subject = 'Reset your Hopiin password';
+  async sendPasswordResetOtpEmail(to: string, fullName: string, otp: string): Promise<void> {
+    const subject = 'Your Hopiin password reset code';
     const text = [
-      'We received a request to reset your password.',
+      `Hi ${fullName},`,
       '',
-      `Reset link: ${resetLink}`,
+      'Use this one-time code to reset your Hopiin password:',
       '',
-      'This link expires in 1 hour. If you did not request this, you can ignore this email.',
+      otp,
+      '',
+      'This code expires in 10 minutes.',
+      '',
+      'If you did not request a password reset, you can safely ignore this email.',
+      '',
+      'The Hopiin Team',
     ].join('\n');
 
     await this.sendMail(to, subject, text);

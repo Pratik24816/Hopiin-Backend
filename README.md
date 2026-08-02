@@ -83,7 +83,7 @@ New releases that add migrations (for example email/password auth) must run step
 - **Welcome email:** Sent automatically on email registration and first Google sign-in.
 - **Email verification:** New email registrations also receive a verification link.
 - **SMTP:** Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` in `.env`. Without SMTP, emails are logged to the server console.
-- **Password reset:** `POST /auth/forgot-password` with `{ "email": "..." }`, then `POST /auth/reset-password` with `{ "token": "...", "password": "..." }`.
+- **Password reset:** `POST /auth/forgot-password` emails a 6-digit code. `POST /auth/verify-reset-otp` with `{ "email", "otp" }` checks the code. Then `POST /auth/reset-password` with `{ "email", "otp", "password" }`.
 - **Demo seed accounts:** After `npm run seed`, sign in with any demo email and password `DemoPass123` (dev login bypasses OTP when `ENABLE_DEV_AUTH=true`).
 
 ## Resources

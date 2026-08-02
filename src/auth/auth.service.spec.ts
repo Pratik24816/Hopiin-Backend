@@ -22,7 +22,7 @@ describe('AuthService', () => {
       | 'sendWelcomeEmail'
       | 'sendLoginOtpEmail'
       | 'sendEmailVerificationEmail'
-      | 'sendPasswordResetEmail'
+      | 'sendPasswordResetOtpEmail'
     >
   >;
   let authTokenRepository: {
@@ -70,7 +70,7 @@ describe('AuthService', () => {
       sendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
       sendLoginOtpEmail: jest.fn().mockResolvedValue(undefined),
       sendEmailVerificationEmail: jest.fn().mockResolvedValue(undefined),
-      sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+      sendPasswordResetOtpEmail: jest.fn().mockResolvedValue(undefined),
     };
 
     authTokenRepository = {
@@ -233,33 +233,37 @@ describe('AuthService', () => {
   });
 
   describe('requestPasswordReset', () => {
-    it('returns a generic success message even when user is missing', async () => {
+    it('returns requiresOtp even when user is missing (no email leak)', async () => {
       usersService.findByEmail.mockResolvedValue(null);
 
       const result = await authService.requestPasswordReset('missing@example.com');
 
-      expect(result.success).toBe(true);
-      expect(mailService.sendPasswordResetEmail).not.toHaveBeenCalled();
+      expect(result.requiresOtp).toBe(true);
+      expect(result.email).toBe('missing@example.com');
+      expect(mailService.sendPasswordResetOtpEmail).not.toHaveBeenCalled();
     });
 
-    it('sends reset email when user has a password', async () => {
+    it('sends reset OTP email when user has a password', async () => {
       usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: 'hash' });
 
       const result = await authService.requestPasswordReset('test@example.com');
 
-      expect(result.success).toBe(true);
-      expect(mailService.sendPasswordResetEmail).toHaveBeenCalled();
-      expect(authTokenRepository.save).toHaveBeenCalled();
+      expect(result.requiresOtp).toBe(true);
+      expect(mailService.sendPasswordResetOtpEmail).toHaveBeenCalled();
+      expect(authTokenRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'password_reset' }),
+      );
     });
   });
 
   describe('resetPassword', () => {
-    it('throws BadRequestException for invalid token', async () => {
+    it('throws BadRequestException for invalid OTP', async () => {
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: 'hash' });
       authTokenRepository.findOne.mockResolvedValue(null);
 
-      await expect(authService.resetPassword('bad-token'.padEnd(64, '0'), 'newpassword')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        authService.resetPassword('test@example.com', '123456', 'newpassword'),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
