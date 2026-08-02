@@ -58,6 +58,18 @@ export class UsersService {
       updateData.city = updateProfileDto.city;
     }
 
+    if (updateProfileDto.area !== undefined) {
+      updateData.area = updateProfileDto.area;
+    }
+
+    if (updateProfileDto.latitude !== undefined) {
+      updateData.latitude = updateProfileDto.latitude;
+    }
+
+    if (updateProfileDto.longitude !== undefined) {
+      updateData.longitude = updateProfileDto.longitude;
+    }
+
     if (updateProfileDto.username !== undefined) {
       // If updating username, check for uniqueness
       const existingUser = await this.userRepository.findOne({

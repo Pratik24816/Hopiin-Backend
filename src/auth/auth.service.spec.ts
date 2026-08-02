@@ -38,6 +38,9 @@ describe('AuthService', () => {
     fullName: 'Test User',
     bio: null,
     city: 'Ahmedabad',
+    area: null,
+    latitude: null,
+    longitude: null,
     googleId: null,
     hashedPassword: null,
     googlePhotoUrl: null,
@@ -152,7 +155,7 @@ describe('AuthService', () => {
   describe('loginWithEmail', () => {
     it('sends OTP for valid credentials', async () => {
       const hashedPassword = await bcrypt.hash('password12', 10);
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword } as User);
 
       const result = await authService.loginWithEmail({
         email: 'test@example.com',
@@ -176,7 +179,7 @@ describe('AuthService', () => {
 
     it('throws UnauthorizedException for invalid password', async () => {
       const hashedPassword = await bcrypt.hash('password12', 10);
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword } as User);
 
       await expect(
         authService.loginWithEmail({
@@ -187,7 +190,7 @@ describe('AuthService', () => {
     });
 
     it('throws UnauthorizedException when user has no password', async () => {
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: null });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: null } as User);
 
       await expect(
         authService.loginWithEmail({
@@ -201,7 +204,7 @@ describe('AuthService', () => {
   describe('verifyLoginOtp', () => {
     it('returns tokens for a valid OTP', async () => {
       const hashedPassword = await bcrypt.hash('password12', 10);
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword } as User);
 
       const otp = '123456';
       authTokenRepository.findOne.mockResolvedValue({
@@ -223,7 +226,7 @@ describe('AuthService', () => {
 
     it('throws UnauthorizedException for invalid OTP', async () => {
       const hashedPassword = await bcrypt.hash('password12', 10);
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword } as User);
       authTokenRepository.findOne.mockResolvedValue(null);
 
       await expect(authService.verifyLoginOtp('test@example.com', '123456')).rejects.toThrow(
@@ -244,7 +247,7 @@ describe('AuthService', () => {
     });
 
     it('sends reset OTP email when user has a password', async () => {
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: 'hash' });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: 'hash' } as User);
 
       const result = await authService.requestPasswordReset('test@example.com');
 
@@ -258,7 +261,7 @@ describe('AuthService', () => {
 
   describe('resetPassword', () => {
     it('throws BadRequestException for invalid OTP', async () => {
-      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: 'hash' });
+      usersService.findByEmail.mockResolvedValue({ ...mockUser, hashedPassword: 'hash' } as User);
       authTokenRepository.findOne.mockResolvedValue(null);
 
       await expect(

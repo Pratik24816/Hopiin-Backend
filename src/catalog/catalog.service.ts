@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { Interest } from './entities/interest.entity';
 import { Category } from './entities/category.entity';
 import { UserInterest } from './entities/user-interest.entity';
+import { APP_LOCATIONS } from './locations.catalog';
 
 @Injectable()
 export class CatalogService {
@@ -19,6 +20,10 @@ export class CatalogService {
 
   findAllCategories() {
     return this.categoryRepo.find({ order: { name: 'ASC' } });
+  }
+
+  findAllLocations() {
+    return APP_LOCATIONS;
   }
 
   async getUserInterestIds(userId: string): Promise<string[]> {

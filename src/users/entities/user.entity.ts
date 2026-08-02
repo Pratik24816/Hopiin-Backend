@@ -30,6 +30,15 @@ export class User {
   @Column({ type: 'varchar', default: 'Ahmedabad' })
   city: string;
 
+  @Column({ type: 'varchar', nullable: true })
+  area: string | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  latitude: number | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  longitude: number | null;
+
   @Index({ unique: true })
   @Column({ type: 'varchar', nullable: true })
   googleId: string | null;
