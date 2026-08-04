@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-export type AuthTokenType = 'email_verify' | 'password_reset';
+export type AuthTokenType = 'email_verify' | 'password_reset' | 'login_otp';
 
 @Entity('auth_tokens')
 export class AuthToken {

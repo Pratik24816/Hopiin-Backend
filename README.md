@@ -78,10 +78,13 @@ New releases that add migrations (for example email/password auth) must run step
 
 ### Auth notes
 
-- **Rate limiting:** `/auth/login` and `/auth/register` are limited to 5 requests/minute per IP. Forgot-password is limited to 3/hour.
-- **Email verification:** New email registrations receive a verification link. Without `MAIL_SMTP_HOST`, links are logged to the server console (check `npm run start:dev` output).
-- **Password reset:** `POST /auth/forgot-password` with `{ "email": "..." }`, then `POST /auth/reset-password` with `{ "token": "...", "password": "..." }`.
-- **Demo seed accounts:** After `npm run seed`, sign in with any demo email and password `DemoPass123`.
+- **Rate limiting:** `/auth/login`, `/auth/register`, and `/auth/verify-login-otp` are limited to 5 requests/minute per IP. Forgot-password is limited to 3/hour.
+- **Login OTP:** Email/password login is two-step. `POST /auth/login` validates credentials and emails a 6-digit code. Then `POST /auth/verify-login-otp` with `{ "email", "otp" }` returns JWT tokens.
+- **Welcome email:** Sent automatically on email registration and first Google sign-in.
+- **Email verification:** New email registrations also receive a verification link.
+- **SMTP:** Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` in `.env`. Without SMTP, emails are logged to the server console.
+- **Password reset:** `POST /auth/forgot-password` emails a 6-digit code. `POST /auth/verify-reset-otp` with `{ "email", "otp" }` checks the code. Then `POST /auth/reset-password` with `{ "email", "otp", "password" }`.
+- **Demo seed accounts:** After `npm run seed`, sign in with any demo email and password `DemoPass123` (dev login bypasses OTP when `ENABLE_DEV_AUTH=true`).
 
 ## Resources
 
