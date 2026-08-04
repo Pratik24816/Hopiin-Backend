@@ -21,6 +21,12 @@ export class CatalogController {
     return this.catalogService.findAllCategories();
   }
 
+  @Public()
+  @Get('locations')
+  getLocations() {
+    return this.catalogService.findAllLocations();
+  }
+
   @UseGuards(JwtAuthGuard)
   @Put('users/me/interests')
   setInterests(@GetUser('id') userId: string, @Body() dto: UpdateUserInterestsDto) {

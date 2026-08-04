@@ -1,4 +1,15 @@
-import { IsString, IsOptional, Length, Matches, IsNotEmpty, IsEmail } from 'class-validator';
+import {
+  IsString,
+  IsOptional,
+  Length,
+  Matches,
+  IsNotEmpty,
+  IsEmail,
+  IsNumber,
+  Min,
+  Max,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -23,6 +34,25 @@ export class UpdateProfileDto {
   @IsString()
   @Length(1, 80)
   city?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(1, 80)
+  area?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
 
   @IsOptional()
   @IsEmail()

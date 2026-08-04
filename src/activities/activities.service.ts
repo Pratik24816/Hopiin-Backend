@@ -269,7 +269,13 @@ export class ActivitiesService {
     qb.orderBy('a.startDatetime', 'ASC');
     const items = await qb.getMany();
     const mapped = items.map(a => this.mapActivity(a, query.lat, query.lng));
-    return this.attachParticipants(mapped);
+    const withParticipants = await this.attachParticipants(mapped);
+    if (query.lat != null && query.lng != null) {
+      return [...withParticipants].sort(
+        (a, b) => (a.distanceKm ?? Number.POSITIVE_INFINITY) - (b.distanceKm ?? Number.POSITIVE_INFINITY),
+      );
+    }
+    return withParticipants;
   }
 
   async findFeatured(city?: string, lat?: number, lng?: number) {
@@ -315,7 +321,13 @@ export class ActivitiesService {
     qb.orderBy('a.startDatetime', 'ASC');
     const items = await qb.getMany();
     const mapped = items.map(a => this.mapActivity(a, lat, lng));
-    return this.attachParticipants(mapped);
+    const withParticipants = await this.attachParticipants(mapped);
+    if (lat != null && lng != null) {
+      return [...withParticipants].sort(
+        (a, b) => (a.distanceKm ?? Number.POSITIVE_INFINITY) - (b.distanceKm ?? Number.POSITIVE_INFINITY),
+      );
+    }
+    return withParticipants;
   }
 
   async findById(id: string, lat?: number, lng?: number) {
