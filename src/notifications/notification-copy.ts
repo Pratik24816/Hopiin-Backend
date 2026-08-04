@@ -131,6 +131,78 @@ const TEMPLATES: Record<string, CopyTemplate> = {
       body: 'Thanks — our team will review it.',
     },
   },
+  [NOTIFICATION_TYPES.CHAT_MESSAGE]: {
+    normal: {
+      title: '{activityTitle}',
+      body: '{actorName}: new message in your circle',
+    },
+    cheesy: {
+      title: 'Circle ping 🍿',
+      body: '{actorName} dropped a line in {activityTitle}.',
+    },
+    cute: {
+      title: 'Someone said hi 🥹',
+      body: '{actorName} messaged in {activityTitle}.',
+    },
+    flirty: {
+      title: 'You\'ve got a message 😏',
+      body: '{actorName} in {activityTitle} — go check it.',
+    },
+  },
+  [NOTIFICATION_TYPES.CHAT_ACCESS_REQUESTED]: {
+    normal: {
+      title: 'Chat access request',
+      body: '{actorName} wants to join the chat for {activityTitle}.',
+    },
+    cheesy: {
+      title: 'Gatekeeper time 🔐',
+      body: '{actorName} asked to unlock chat for {activityTitle}.',
+    },
+    cute: {
+      title: 'Someone wants in 🥹',
+      body: '{actorName} requested chat access for {activityTitle}.',
+    },
+    flirty: {
+      title: 'They want your inbox 😏',
+      body: '{actorName} asked to chat about {activityTitle}.',
+    },
+  },
+  [NOTIFICATION_TYPES.CHAT_ACCESS_APPROVED]: {
+    normal: {
+      title: 'Chat unlocked',
+      body: 'Your request was accepted. You can now chat in {activityTitle}.',
+    },
+    cheesy: {
+      title: 'You\'re in the circle 🔓',
+      body: 'Chat unlocked for {activityTitle}. Say hi.',
+    },
+    cute: {
+      title: 'Welcome to the chat 🥹',
+      body: 'You can message everyone in {activityTitle} now.',
+    },
+    flirty: {
+      title: 'Access granted 😏',
+      body: '{activityTitle} chat is yours — don\'t leave them on read.',
+    },
+  },
+  [NOTIFICATION_TYPES.CHAT_ACCESS_REJECTED]: {
+    normal: {
+      title: 'Chat request declined',
+      body: 'Your chat request for {activityTitle} was not approved.',
+    },
+    cheesy: {
+      title: 'Not this time 🚫',
+      body: 'Chat stays locked for {activityTitle}.',
+    },
+    cute: {
+      title: 'Chat still locked 🥺',
+      body: 'Your request for {activityTitle} wasn\'t approved.',
+    },
+    flirty: {
+      title: 'Denied for now 😏',
+      body: 'Chat access for {activityTitle} was declined.',
+    },
+  },
   test: {
     normal: {
       title: 'InCircle ping',

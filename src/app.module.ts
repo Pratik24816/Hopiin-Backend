@@ -13,6 +13,7 @@ import { ActivitiesModule } from './activities/activities.module';
 import { ReportsModule } from './reports/reports.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { CircleFeedbackModule } from './circle-feedback/circle-feedback.module';
+import { ChatsModule } from './chats/chats.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { CircleFeedbackModule } from './circle-feedback/circle-feedback.module';
     ReportsModule,
     NotificationsModule,
     CircleFeedbackModule,
+    ChatsModule,
   ],
   providers: [
     {

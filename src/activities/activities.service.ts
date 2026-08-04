@@ -13,6 +13,7 @@ import { Category } from '../catalog/entities/category.entity';
 import { resolveActivityCoverUrl } from '../database/activity-cover-urls';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NOTIFICATION_TYPES } from '../notifications/notification.types';
+import { ChatsService } from '../chats/chats.service';
 
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371;
@@ -62,6 +63,7 @@ export class ActivitiesService {
     @InjectRepository(Category) private readonly categoryRepo: Repository<Category>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     private readonly notificationsService: NotificationsService,
+    private readonly chatsService: ChatsService,
   ) {}
 
   private withResolvedCover(activity: Activity): Activity {
@@ -380,6 +382,8 @@ export class ActivitiesService {
       }),
     );
 
+    await this.chatsService.ensureChatForActivity(saved.id, creatorId);
+
     await this.notificationsService.notifyEvent({
       userId: creatorId,
       type: NOTIFICATION_TYPES.ACTIVITY_PUBLISHED,
@@ -425,6 +429,13 @@ export class ActivitiesService {
     } else if (status !== 'joined' && wasJoined) {
       activity.joinedCount = Math.max(0, activity.joinedCount - 1);
       await this.activityRepo.save(activity);
+      await this.chatsService.removeMemberFromActivityChat(activityId, userId);
+    }
+
+    // Chat stays locked until the organizer approves a separate chat-access request.
+    // Hosts already have membership from activity creation.
+    if (status === 'joined' && activity.creatorId === userId) {
+      await this.chatsService.ensureChatForActivity(activityId, userId);
     }
 
     const { previousStatus, activity: updated } = await this.refreshActivityStatus(activity);
