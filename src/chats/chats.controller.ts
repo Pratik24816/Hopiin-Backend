@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -12,6 +13,7 @@ import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { GetUser } from '../common/decorators/get-user.decorator';
 import { ChatsService } from './chats.service';
+import { MuteChatDto } from './dto/mute-chat.dto';
 import { SendChatMessageDto } from './dto/send-chat-message.dto';
 
 @Controller('chats')
@@ -94,7 +96,46 @@ export class ChatsController {
     @Param('chatId', ParseUUIDPipe) chatId: string,
     @Body() dto: SendChatMessageDto,
   ) {
-    return this.chatsService.sendMessage(chatId, userId, dto.body);
+    return this.chatsService.sendMessage(
+      chatId,
+      userId,
+      dto.body,
+      dto.messageType ?? 'text',
+    );
+  }
+
+  @Get(':chatId/members')
+  listMembers(
+    @GetUser('id') userId: string,
+    @Param('chatId', ParseUUIDPipe) chatId: string,
+  ) {
+    return this.chatsService.listMembers(chatId, userId);
+  }
+
+  @Post(':chatId/mute')
+  mute(
+    @GetUser('id') userId: string,
+    @Param('chatId', ParseUUIDPipe) chatId: string,
+    @Body() dto: MuteChatDto,
+  ) {
+    return this.chatsService.setMuted(chatId, userId, dto.muted, dto.durationHours);
+  }
+
+  @Post(':chatId/leave')
+  leave(
+    @GetUser('id') userId: string,
+    @Param('chatId', ParseUUIDPipe) chatId: string,
+  ) {
+    return this.chatsService.leaveChat(chatId, userId);
+  }
+
+  @Delete(':chatId/members/:memberUserId')
+  removeMember(
+    @GetUser('id') userId: string,
+    @Param('chatId', ParseUUIDPipe) chatId: string,
+    @Param('memberUserId', ParseUUIDPipe) memberUserId: string,
+  ) {
+    return this.chatsService.removeMember(chatId, userId, memberUserId);
   }
 
   @Post(':chatId/read')

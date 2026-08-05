@@ -28,6 +28,7 @@ export type ChatListItemDto = {
   unread: number;
   state: string;
   canSend: boolean;
+  muted: boolean;
 };
 
 export type ChatMessageDto = {
@@ -40,6 +41,40 @@ export type ChatMessageDto = {
   systemEventType?: string | null;
   createdAt: string;
   isMine?: boolean;
+  seenByCount?: number;
+};
+
+export type ChatMemberDto = {
+  id: string;
+  userId: string;
+  fullName: string;
+  username: string | null;
+  profilePhoto: string | null;
+  role: 'host' | 'member';
+  lastReadAt: string | null;
+  isMuted: boolean;
+};
+
+export type ChatDetailDto = {
+  id: string;
+  activityId: string;
+  activityTitle: string;
+  state: string;
+  canSend: boolean;
+  lastMessage: string | null;
+  lastAt: string | null;
+  muted: boolean;
+  mutedUntil: string | null;
+  isHost: boolean;
+  memberCount: number;
+  meetup: {
+    startDatetime: string;
+    endDatetime: string | null;
+    locationName: string;
+    city: string;
+    latitude: number | null;
+    longitude: number | null;
+  };
 };
 
 export type ChatAccessStatusDto = {
@@ -497,7 +532,8 @@ export class ChatsService {
         lastAt: chat.lastMessageAt ? chat.lastMessageAt.toISOString() : null,
         unread,
         state: chat.state,
-        canSend: chat.state === 'open' && !this.isMuted(m),
+        canSend: chat.state === 'open',
+        muted: this.isMuted(m),
       });
     }
 
@@ -510,12 +546,22 @@ export class ChatsService {
     return items;
   }
 
-  async getForUser(chatId: string, userId: string) {
+  async getForUser(chatId: string, userId: string): Promise<ChatDetailDto> {
     const { chat, member } = await this.requireMember(chatId, userId);
     const activity = await this.activityRepo.findOne({ where: { id: chat.activityId } });
     if (!activity) {
       throw new NotFoundException('Activity not found');
     }
+    const memberCount = await this.memberRepo.count({ where: { chatId } });
+    const start =
+      activity.startDatetime instanceof Date
+        ? activity.startDatetime.toISOString()
+        : String(activity.startDatetime);
+    const end = activity.endDatetime
+      ? activity.endDatetime instanceof Date
+        ? activity.endDatetime.toISOString()
+        : String(activity.endDatetime)
+      : null;
     return {
       id: chat.id,
       activityId: chat.activityId,
@@ -524,7 +570,109 @@ export class ChatsService {
       canSend: this.canSend(chat, member),
       lastMessage: chat.lastMessagePreview,
       lastAt: chat.lastMessageAt?.toISOString() ?? null,
+      muted: this.isMuted(member),
+      mutedUntil: member.mutedUntil ? member.mutedUntil.toISOString() : null,
+      isHost: member.role === 'host' || activity.creatorId === userId,
+      memberCount,
+      meetup: {
+        startDatetime: start,
+        endDatetime: end,
+        locationName: activity.locationName,
+        city: activity.city,
+        latitude: activity.latitude ?? null,
+        longitude: activity.longitude ?? null,
+      },
     };
+  }
+
+  async listMembers(chatId: string, userId: string): Promise<ChatMemberDto[]> {
+    await this.requireMember(chatId, userId);
+    const rows = await this.memberRepo.find({
+      where: { chatId },
+      relations: { user: true },
+      order: { createdAt: 'ASC' },
+    });
+    return rows.map(m => ({
+      id: m.id,
+      userId: m.userId,
+      fullName: m.user?.fullName ?? 'Member',
+      username: m.user?.username ?? null,
+      profilePhoto: m.user?.profilePhoto || null,
+      role: m.role,
+      lastReadAt: m.lastReadAt ? m.lastReadAt.toISOString() : null,
+      isMuted: this.isMuted(m),
+    }));
+  }
+
+  async setMuted(
+    chatId: string,
+    userId: string,
+    muted: boolean,
+    durationHours = 8760,
+  ): Promise<ChatDetailDto> {
+    const { member } = await this.requireMember(chatId, userId);
+    if (muted) {
+      const hours = Math.min(Math.max(durationHours, 1), 24 * 365);
+      member.mutedUntil = new Date(Date.now() + hours * 60 * 60 * 1000);
+    } else {
+      member.mutedUntil = null;
+    }
+    await this.memberRepo.save(member);
+    return this.getForUser(chatId, userId);
+  }
+
+  async leaveChat(chatId: string, userId: string): Promise<{ ok: true }> {
+    const { chat, member } = await this.requireMember(chatId, userId);
+    if (member.role === 'host') {
+      throw new BadRequestException('Hosts cannot leave the circle. Archive the plan instead.');
+    }
+    await this.memberRepo.remove(member);
+
+    const pending = await this.accessRequestRepo.findOne({
+      where: { chatId, userId, status: 'pending' },
+    });
+    if (pending) {
+      await this.accessRequestRepo.remove(pending);
+    }
+
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    const name = this.firstName(user?.fullName ?? 'Someone');
+    await this.addSystemMessage(chat.id, `${name} left the circle`, 'user_left');
+    return { ok: true };
+  }
+
+  async removeMember(chatId: string, hostUserId: string, targetUserId: string): Promise<{ ok: true }> {
+    const { chat, member: host } = await this.requireMember(chatId, hostUserId);
+    const activity = await this.activityRepo.findOne({ where: { id: chat.activityId } });
+    if (!activity) {
+      throw new NotFoundException('Activity not found');
+    }
+    const isHost = host.role === 'host' || activity.creatorId === hostUserId;
+    if (!isHost) {
+      throw new ForbiddenException('Only the organizer can remove members');
+    }
+    if (targetUserId === hostUserId || targetUserId === activity.creatorId) {
+      throw new BadRequestException('Cannot remove the organizer from the circle');
+    }
+
+    const target = await this.memberRepo.findOne({ where: { chatId, userId: targetUserId } });
+    if (!target) {
+      throw new NotFoundException('Member not found');
+    }
+
+    await this.memberRepo.remove(target);
+
+    const pending = await this.accessRequestRepo.findOne({
+      where: { chatId, userId: targetUserId, status: 'pending' },
+    });
+    if (pending) {
+      await this.accessRequestRepo.remove(pending);
+    }
+
+    const user = await this.userRepo.findOne({ where: { id: targetUserId } });
+    const name = this.firstName(user?.fullName ?? 'Someone');
+    await this.addSystemMessage(chat.id, `${name} was removed from the circle`, 'user_removed');
+    return { ok: true };
   }
 
   /**
@@ -571,13 +719,22 @@ export class ChatsService {
     }
 
     const rows = await qb.getMany();
-    return rows.reverse().map(m => this.mapMessage(m, userId));
+    const members = await this.memberRepo.find({ where: { chatId } });
+    return rows.reverse().map(m => this.mapMessage(m, userId, members));
   }
 
-  async sendMessage(chatId: string, userId: string, body: string): Promise<ChatMessageDto> {
+  async sendMessage(
+    chatId: string,
+    userId: string,
+    body: string,
+    messageType: 'text' | 'image' = 'text',
+  ): Promise<ChatMessageDto> {
     const text = body.trim();
     if (!text) {
       throw new BadRequestException('Message cannot be empty');
+    }
+    if (messageType === 'image' && !/^https?:\/\//i.test(text)) {
+      throw new BadRequestException('Image message requires a valid URL');
     }
 
     const { chat, member } = await this.requireMember(chatId, userId);
@@ -591,13 +748,19 @@ export class ChatsService {
       this.messageRepo.create({
         chatId,
         senderId: userId,
-        messageType: 'text',
+        messageType,
         body: text,
         systemEventType: null,
       }),
     );
 
-    chat.lastMessagePreview = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+    const preview =
+      messageType === 'image'
+        ? '📷 Photo'
+        : text.length > 120
+          ? `${text.slice(0, 117)}...`
+          : text;
+    chat.lastMessagePreview = preview;
     chat.lastMessageAt = saved.createdAt;
     await this.chatRepo.save(chat);
 
@@ -616,7 +779,7 @@ export class ChatsService {
     const others = await this.memberRepo.find({ where: { chatId } });
     await Promise.all(
       others
-        .filter(o => o.userId !== userId)
+        .filter(o => o.userId !== userId && !this.isMuted(o))
         .map(o =>
           this.notificationsService.notifyEvent({
             userId: o.userId,
@@ -633,7 +796,7 @@ export class ChatsService {
         ),
     );
 
-    return this.mapMessage(withSender!, userId);
+    return this.mapMessage(withSender!, userId, others);
   }
 
   async markRead(chatId: string, userId: string): Promise<{ ok: true }> {
@@ -715,14 +878,8 @@ export class ChatsService {
     }
   }
 
-  private canSend(chat: ActivityChat, member: ChatMember): boolean {
-    if (chat.state !== 'open') {
-      return false;
-    }
-    if (this.isMuted(member)) {
-      return false;
-    }
-    return true;
+  private canSend(chat: ActivityChat, _member: ChatMember): boolean {
+    return chat.state === 'open';
   }
 
   private isMuted(member: ChatMember): boolean {
@@ -743,7 +900,11 @@ export class ChatsService {
     return qb.getCount();
   }
 
-  private mapMessage(m: ChatMessage, viewerId: string): ChatMessageDto {
+  private mapMessage(
+    m: ChatMessage,
+    viewerId: string,
+    members: ChatMember[] = [],
+  ): ChatMessageDto {
     if (m.messageType === 'system') {
       return {
         id: m.id,
@@ -757,6 +918,19 @@ export class ChatsService {
         isMine: false,
       };
     }
+
+    const isMine = m.senderId === viewerId;
+    let seenByCount: number | undefined;
+    if (isMine && members.length) {
+      const createdAt = m.createdAt.getTime();
+      seenByCount = members.filter(
+        mem =>
+          mem.userId !== viewerId &&
+          mem.lastReadAt != null &&
+          mem.lastReadAt.getTime() >= createdAt,
+      ).length;
+    }
+
     return {
       id: m.id,
       chatId: m.chatId,
@@ -765,7 +939,8 @@ export class ChatsService {
       messageType: m.messageType as 'text' | 'image',
       message: m.body,
       createdAt: m.createdAt.toISOString(),
-      isMine: m.senderId === viewerId,
+      isMine,
+      seenByCount,
     };
   }
 

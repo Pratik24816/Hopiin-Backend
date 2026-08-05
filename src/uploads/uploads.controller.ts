@@ -57,4 +57,19 @@ export class UploadsController {
     const url = `${backendUrl}/uploads/activity-covers/${file.filename}`;
     return { url, userId };
   }
+
+  @Post('chat-image')
+  @UseInterceptors(FileInterceptor('file', imageUploadOptions('./uploads/chat-images')))
+  uploadChatImage(
+    @GetUser('id') userId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded or file format is invalid');
+    }
+
+    const backendUrl = process.env.BACKEND_URL || 'http://localhost:3000';
+    const url = `${backendUrl}/uploads/chat-images/${file.filename}`;
+    return { url, userId };
+  }
 }
