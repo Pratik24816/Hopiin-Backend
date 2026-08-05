@@ -8,6 +8,10 @@ export const NOTIFICATION_TYPES = {
   ACTIVITY_ALMOST_FULL: 'activity_almost_full',
   ACTIVITY_FULL: 'activity_full',
   REPORT_RECEIVED: 'report_received',
+  CHAT_MESSAGE: 'chat_message',
+  CHAT_ACCESS_REQUESTED: 'chat_access_requested',
+  CHAT_ACCESS_APPROVED: 'chat_access_approved',
+  CHAT_ACCESS_REJECTED: 'chat_access_rejected',
   TEST: 'test',
 } as const;
 
